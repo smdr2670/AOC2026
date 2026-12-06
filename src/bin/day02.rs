@@ -59,7 +59,7 @@ fn part2(program: &str) -> usize {
 
 fn main() {
     // The puzzle input is the robot's program; trim() drops a trailing newline.
-    let program = include_str!("../../inputs/day02.txt").trim();
+    let program = include_str!("../../inputs/day02/day02.txt").trim();
     println!("Part 1: {}", part1(program));
     println!("Part 2: {}", part2(program));
 }

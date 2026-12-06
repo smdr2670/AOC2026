@@ -32,7 +32,7 @@ fn part2(nums: &Vec<u64>) -> u64 {
 
 fn main() {
     // Path is relative to this source file: src/bin/ -> ../../inputs/
-    let input = parse_input(include_str!("../../inputs/day01.txt"));
+    let input = parse_input(include_str!("../../inputs/day01/day01.txt"));
     println!("Part 1: {}", part1(&input));
     println!("Part 2: {}", part2(&input));
 }
