@@ -25,3 +25,7 @@ rustc-ice-*.txt
 
 /dist
 /.claude
+
+# Added by cargo
+
+/target
