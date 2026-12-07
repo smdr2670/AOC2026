@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 const MAXBUTTONS: usize = 3;
 
-const DIALPAD_PART1: [fn(usize) -> usize; 9] = [
+const DIALPAD: [fn(usize) -> usize; 9] = [
     |num| num / 10,                                           // bksp
     |num| num * 10 + 9,                                       // append 9
     |num| format!("{:o}", num).parse().unwrap(),              //oct
@@ -44,6 +44,29 @@ fn fancy_microwave_dfs(
     }
 }
 
+fn fancy_microwave_dfs_part2(
+    number: usize,
+    distinct_numbers: &mut HashSet<usize>,
+    dial_pad: &[fn(usize) -> usize],
+) {
+    if !distinct_numbers.insert(number) {
+        return;
+    }
+
+    for dial in dial_pad {
+        let dialed_number = dial(number);
+        fancy_microwave_dfs_part2(
+            if dialed_number > 9999 {
+                number
+            } else {
+                dialed_number
+            },
+            distinct_numbers,
+            dial_pad,
+        );
+    }
+}
+
 fn part1(dial_pad: &[fn(usize) -> usize]) -> usize {
     let mut distinct_numbers = HashSet::new();
     let mut visited = HashSet::new();
@@ -51,13 +74,15 @@ fn part1(dial_pad: &[fn(usize) -> usize]) -> usize {
     distinct_numbers.iter().sum()
 }
 
-fn part2() -> usize {
-    todo!()
+fn part2(dial_pad: &[fn(usize) -> usize]) -> usize {
+    let mut distinct_numbers = HashSet::new();
+    fancy_microwave_dfs_part2(0, &mut distinct_numbers, dial_pad);
+    distinct_numbers.iter().sum()
 }
 
 fn main() {
-    println!("Part 1: {}", part1(&DIALPAD_PART1));
-    println!("Part 2: {}", part2());
+    println!("Part 1: {}", part1(&DIALPAD));
+    println!("Part 2: {}", part2(&DIALPAD));
 }
 
 #[cfg(test)]
@@ -80,6 +105,6 @@ mod tests {
 
     #[test]
     fn part2_examples() {
-        assert_eq!(part1(&DIALPAD_TEST), 35332647);
+        assert_eq!(part2(&DIALPAD_TEST), 35332647);
     }
 }
