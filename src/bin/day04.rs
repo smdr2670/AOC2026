@@ -20,7 +20,9 @@ fn stamp(barcode: &str) -> usize {
     let alphabet: HashSet<_> = barcode.bytes().filter(|s| *s != b'?').collect();
     let min_length = alphabet.len();
 
-    if alphabet.is_empty() || min_length == 1 {return 1;}
+    if alphabet.is_empty() || min_length == 1 {
+        return 1;
+    }
 
     for stamp_length in min_length..barcode.len() {
         if stamp_fits(stamp_length, barcode) {
@@ -31,19 +33,19 @@ fn stamp(barcode: &str) -> usize {
 }
 
 fn part1(program: &str) -> usize {
-    program.lines().map(|line| stamp(line)).sum()
+    program.lines().map(stamp).sum()
 }
 
-
 fn part2(program: &str) -> usize {
-    todo!()
+    let lines: Vec<_> = program.lines().collect();
+    let giant_barcode = lines.concat();
+    stamp(&giant_barcode)
 }
 
 fn main() {
-    // The puzzle input is the robot's program; trim() drops a trailing newline.
-    let program = include_str!("../../inputs/day04/day04.txt").trim();
-    println!("Part 1: {}", part1(program));
-    //println!("Part 2: {}", part2(program));
+    let barcode = include_str!("../../inputs/day04/day04.txt").trim();
+    println!("Part 1: {}", part1(barcode));
+    println!("Part 2: {}", part2(barcode));
 }
 
 #[cfg(test)]
@@ -61,5 +63,10 @@ mod tests {
     }
 
     #[test]
-    fn part2_examples() {}
+    fn part2_examples() {
+        assert_eq!(
+            part1("rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r"),
+            16
+        );
+    }
 }
