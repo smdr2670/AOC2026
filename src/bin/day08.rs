@@ -20,13 +20,27 @@ fn part1(seed: &str, password_start: usize, password_length: usize) -> String {
     .expect("Invalid UTF-8")
 }
 
-fn part2() -> String {
-    todo!()
+fn part2(seed: &str, password_start: usize, password_length: usize) -> String {
+    // count step size 
+    let mut current_length = seed.bytes().len();
+    let mut cursor_idx = 0;
+    while password_start + password_length > current_length {
+        current_length += cursor_idx;
+        cursor_idx += 1;
+    }
+
+    let start_of = current_length - cursor_idx; // first index of final stamp
+    let offset_index = password_start - start_of; // need to add to final stamp
+
+    let final_step = part1(&seed, cursor_idx,cursor_idx);
+    let final_step_reversed: String = final_step.chars().rev().collect();
+
+    String::from(&final_step_reversed[offset_index..offset_index+password_length])
 }
 
 fn main() {
     println!("Part 1: {}", part1("cthspkfg", 1402, 16));
-    println!("Part 1: {}", part1("cthspkfg", 100000000000000 + 1402, 16));
+    println!("Part 2: {}", part2("cthspkfg", 100000000000000 + 1402, 16));
 }
 
 #[cfg(test)]
@@ -42,5 +56,10 @@ mod tests {
     }
 
     #[test]
-    fn part2_examples() {}
+    fn part2_examples() {
+        let seed = "abcde";
+        let password_start = 100000000000060;
+        let password_length = 8;
+        assert_eq!(part2(&seed, password_start, password_length), "edebcaac");
+    }
 }
