@@ -1,24 +1,22 @@
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
-fn get_neighbours(maze: &Vec<Vec<u8>>, selected_node: (usize, usize)) -> Vec<(usize, usize)> {
+const DIRECTIONS: [(isize, isize); 4] = [(-1, 0), (1, 0), (0, 1), (0, -1)];
+
+fn get_neighbours(maze: &[Vec<u8>], selected_node: (usize, usize)) -> Vec<(usize, usize)> {
     let (row, col) = selected_node;
 
-    let directions = [
-        (row + 1, col),
-        (row, col + 1),
-        (row - 1, col),
-        (row, col - 1),
-    ];
-
-    directions
-        .iter()
-        .filter(|(row, col)| maze[*row][*col] != b'#')
-        .copied()
-        .collect::<Vec<_>>()
+    DIRECTIONS
+        .into_iter()
+        .filter_map(|(dr, dc)| {
+            let new_row = row.checked_add_signed(dr)?;
+            let new_col = col.checked_add_signed(dc)?;
+            (maze[new_row][new_col] != b'#').then_some((new_row, new_col))
+        })
+        .collect()
 }
 
-fn shortest_path(maze: &Vec<Vec<u8>>, start_node: (usize, usize)) -> Option<usize> {
+fn shortest_path(maze: &[Vec<u8>], start_node: (usize, usize)) -> Option<usize> {
     let mut frontier: VecDeque<((usize, usize), usize)> = VecDeque::new();
     let mut visited: HashSet<(usize, usize)> = HashSet::new();
 
@@ -152,7 +150,7 @@ fn build_dist_map(maze: &[Vec<u8>]) -> Vec<Vec<usize>> {
     while let Some((r, c)) = queue.pop_front() {
         let next_dist = dist_map[r][c] + 1;
 
-        for (dr, dc) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+        for (dr, dc) in DIRECTIONS {
             if let (Some(nr), Some(nc)) = (r.checked_add_signed(dr), c.checked_add_signed(dc)) {
                 if nr < height && nc < width && maze[nr][nc] != b'#' {
                     if dist_map[nr][nc] == usize::MAX {

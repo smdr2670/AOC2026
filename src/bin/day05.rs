@@ -5,7 +5,7 @@ const MAXBUTTONS: usize = 3;
 const DIALPAD: [fn(usize) -> usize; 9] = [
     |num| num / 10,                                           // bksp
     |num| num * 10 + 9,                                       // append 9
-    |num| format!("{:o}", num).parse().unwrap(),              //oct
+    |num| format!("{:o}", num).parse().unwrap(),              // oct
     |num| num * 6,                                            // *6
     |num| num * 10 + 8,                                       // append 8
     |num| num >> 1,                                           // divide by 2

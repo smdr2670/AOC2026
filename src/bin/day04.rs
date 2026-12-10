@@ -20,7 +20,7 @@ fn stamp(barcode: &str) -> usize {
     let alphabet: HashSet<_> = barcode.bytes().filter(|s| *s != b'?').collect();
     let min_length = alphabet.len();
 
-    if alphabet.is_empty() || min_length == 1 {
+    if min_length == 0 || min_length == 1 {
         return 1;
     }
 
