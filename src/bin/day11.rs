@@ -1,28 +1,44 @@
-use std::collections::HashSet;
+#[derive(Clone, Copy, Debug)]
+enum Op {
+    Add(isize),    // acc + c or c + acc
+    SubRhs(isize), // acc - c
+    SubLhs(isize), // c - acc
+}
 
-fn parse_operation(text: &str, acc: isize) -> (isize, u8, isize) {
-    if text.starts_with("acc") {
-        let rhs: isize = text[6..].trim().parse().unwrap();
-        match text.bytes().nth(4) {
-            Some(b'+') => return (acc, b'+', rhs),
-            Some(b'-') => return (acc, b'-', rhs),
-            _ => panic!("This really shouldn't happen!"),
+impl Op {
+    fn parse(text: &str) -> Self {
+        let t = text.trim();
+        if let Some(rhs) = t.strip_prefix("acc + ") {
+            Op::Add(rhs.trim().parse().unwrap())
+        } else if let Some(rhs) = t.strip_prefix("acc - ") {
+            Op::SubRhs(rhs.trim().parse().unwrap())
+        } else if let Some((lhs, _)) = t.split_once(" + ") {
+            Op::Add(lhs.trim().parse().unwrap())
+        } else if let Some((lhs, _)) = t.split_once(" - ") {
+            Op::SubLhs(lhs.trim().parse().unwrap())
+        } else {
+            panic!("Unsupported operation: {t}");
         }
-    } else {
-        // acc is rhs
-        let operand_index = text.bytes().len() - 1 - 4;
-        let operand = text.bytes().nth(operand_index);
-        let lhs: isize = text[0..operand_index - 1].trim().parse().unwrap();
-        match operand {
-            Some(b'+') => return (lhs, b'+', acc),
-            Some(b'-') => return (lhs, b'-', acc),
-            _ => panic!("This really shouldn't happen!"),
+    }
+
+    fn invert_interval(&self, (s, e): (isize, isize)) -> (isize, isize) {
+        match *self {
+            Op::Add(c) => (s - c, e - c),
+            Op::SubRhs(c) => (s + c, e + c),
+            Op::SubLhs(c) => (c - e, c - s),
+        }
+    }
+
+    fn calclate_value(&self, acc: isize) -> isize {
+        match *self {
+            Op::Add(c) => c + acc,
+            Op::SubRhs(c) => acc - c,
+            Op::SubLhs(c) => c - acc,
         }
     }
 }
 
 fn parse_condition(text: &str) -> (u8, isize) {
-    //println!("{text}");
     let operand = text.bytes().nth(4);
     let number: isize = text[5..].trim().parse().unwrap();
     match operand {
@@ -37,119 +53,109 @@ fn parse_instruction(acc: isize, instruction: &str) -> isize {
     let skipped = &instruction[5..].trim();
 
     if let Some((operation_str, condition_block_str)) = skipped.split_once("if") {
-        let (lhs, operand, rhs) = parse_operation(operation_str.trim(), acc);
+        let op = Op::parse(operation_str);
         let (comp, comp_num) = parse_condition(condition_block_str.trim());
 
         match comp {
             b'>' => {
                 if acc > comp_num {
-                    if operand == b'+' {
-                        return lhs + rhs;
-                    } else {
-                        return lhs - rhs;
-                    }
+                    return op.calclate_value(acc);
                 } else {
                     return acc;
                 }
             }
             b'<' => {
                 if acc < comp_num {
-                    if operand == b'+' {
-                        return lhs + rhs;
-                    } else {
-                        return lhs - rhs;
-                    }
+                    return op.calclate_value(acc);
                 } else {
                     return acc;
                 }
             }
             _ => panic!(),
-        }
+        };
     }
 
     // normal op
-    let (lhs, operand, rhs) = parse_operation(skipped, acc);
-    if operand == b'+' {
-        return lhs + rhs;
-    } else {
-        return lhs - rhs;
-    }
+    Op::parse(skipped).calclate_value(acc)
 }
 
 // Part 2
 
-fn reverse_normal_operation(text: &str, acc: isize) -> isize {
-    // acc is lhs
-    if text.starts_with("acc") {
-        let rhs: isize = text[6..].trim().parse().unwrap();
-        match text.bytes().nth(4) {
-            Some(b'+') => return acc - rhs,
-            Some(b'-') => return acc + rhs,
-            _ => panic!("This really shouldn't happen!"),
-        }
-    } else {
-        // acc is rhs
-        let operand_index = text.bytes().len() - 1 - 4;
-        let operand = text.bytes().nth(operand_index);
-        let lhs: isize = text[0..operand_index - 1].trim().parse().unwrap();
-        match operand {
-            Some(b'+') => return acc - lhs,
-            Some(b'-') => return lhs - acc,
-            _ => panic!("This really shouldn't happen!"),
+// use intervals!
+
+fn merge_intervals(mut intervals: Vec<(isize, isize)>) -> Vec<(isize, isize)> {
+    if intervals.is_empty() {
+        return intervals;
+    }
+    intervals.sort_unstable();
+    let mut merged = vec![intervals[0]];
+    for (s, e) in intervals.into_iter().skip(1) {
+        let last = merged.last_mut().unwrap();
+        if s <= last.1 + 1 {
+            last.1 = last.1.max(e);
+        } else {
+            merged.push((s, e));
         }
     }
+    merged
 }
 
-fn reverse_instruction(target_acc: isize, instruction: &str) -> Vec<isize> {
-    let skipped = &instruction[5..].trim();
-    let mut result = Vec::new();
-    if let Some((operation_str, condition_block_str)) = skipped.split_once("if") {
-        let operation_str = operation_str.trim();
-        let (comp, comp_num) = parse_condition(condition_block_str.trim());
+fn reverse_step(intervals: &[(isize, isize)], instruction: &str) -> Vec<(isize, isize)> {
+    let skipped = instruction[5..].trim();
+    let mut next = Vec::new();
 
-        // unfold instruction and check if valid
-        match comp {
-            b'>' => {
-                // Case 1: Condition was NOT met (acc stayed unchanged)
-                if target_acc <= comp_num {
-                    result.push(target_acc);
+    if let Some((op_str, cond_str)) = skipped.split_once("if") {
+        let op: Op = Op::parse(op_str);
+        let (comp, k) = parse_condition(cond_str.trim());
+
+        for &(start, end) in intervals {
+            match comp {
+                b'<' => {
+                    // Branch 1: condition false -> acc >= k
+                    let (s1, e1) = (start.max(k), end);
+                    if s1 <= e1 {
+                        next.push((s1, e1));
+                    }
+                    // Branch 2: condition true -> old_acc < k
+                    let (inv_s, inv_e) = op.invert_interval((start, end));
+                    let (s2, e2) = (inv_s, inv_e.min(k - 1));
+                    if s2 <= e2 {
+                        next.push((s2, e2));
+                    }
                 }
-                // Case 2: Condition was met
-                let new_acc = reverse_normal_operation(operation_str, target_acc);
-                if new_acc > comp_num {
-                    result.push(new_acc);
+                b'>' => {
+                    // Branch 1: condition false -> acc <= k
+                    let (s1, e1) = (start, end.min(k));
+                    if s1 <= e1 {
+                        next.push((s1, e1));
+                    }
+                    // Branch 2: condition true -> old_acc > k
+                    let (inv_s, inv_e) = op.invert_interval((start, end));
+                    let (s2, e2) = (inv_s.max(k + 1), inv_e);
+                    if s2 <= e2 {
+                        next.push((s2, e2));
+                    }
                 }
+                _ => panic!("Unsupported comparator"),
             }
-            b'<' => {
-                // Case 1: Condition was NOT met
-                if target_acc >= comp_num {
-                    result.push(target_acc);
-                }
-                // Case 2: Condition was met
-                let new_acc = reverse_normal_operation(operation_str, target_acc);
-                if new_acc < comp_num {
-                    result.push(new_acc);
-                }
-            }
-            _ => panic!(),
         }
-        return result;
     } else {
-        // reverse normal op
-        vec![reverse_normal_operation(skipped, target_acc)]
+        let op = Op::parse(skipped);
+        for &interval in intervals {
+            next.push(op.invert_interval(interval));
+        }
     }
+    merge_intervals(next)
 }
+
+//
 
 fn part1(instructions: &str) -> isize {
-    let mut acc = 2026;
-    for instruction in instructions.lines() {
-        acc = parse_instruction(acc, instruction);
-    }
-    acc
+    instructions.lines().fold(2026, parse_instruction)
 }
 
 fn part2(instructions: &str) -> usize {
-    let mut current_states = HashSet::from([2026]);
+    let mut intervals = vec![(2026, 2026)];
 
     for instruction in instructions
         .lines()
@@ -157,25 +163,12 @@ fn part2(instructions: &str) -> usize {
         .filter(|l| !l.is_empty())
         .rev()
     {
-        let mut next_states = HashSet::new();
-
-        for acc in current_states {
-            for prev_acc in reverse_instruction(acc, instruction) {
-                next_states.insert(prev_acc);
-            }
-        }
-
-        let ll = next_states.len();
-        println!("{instruction} - possible states: {ll}");
-
-        current_states = next_states;
-
-        // Early exit if no valid path exists
-        if current_states.is_empty() {
-            break;
+        intervals = reverse_step(&intervals, instruction);
+        if intervals.is_empty() {
+            return 0;
         }
     }
-    current_states.len()
+    intervals.iter().map(|(s, e)| (e - s + 1) as usize).sum()
 }
 
 fn main() {
