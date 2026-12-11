@@ -1,0 +1,110 @@
+
+fn parse_operation(text: &str, acc: isize) -> (isize, u8, isize) {
+    if text.starts_with("acc") {
+        let rhs: isize = text[6..].trim().parse().unwrap();
+        match text.bytes().nth(4) {
+            Some(b'+') => return (acc, b'+', rhs),
+            Some(b'-') => return (acc, b'-', rhs),
+            _ => panic!("This really shouldn't happen!"),
+        }
+    } else {
+        // acc is rhs
+        let operand_index = text.bytes().len() - 1 - 4;
+        let operand = text.bytes().nth(operand_index);
+        let lhs: isize = text[0..operand_index - 1].trim().parse().unwrap();
+        match operand {
+            Some(b'+') => return (lhs, b'+', acc),
+            Some(b'-') => return (lhs, b'-', acc),
+            _ => panic!("This really shouldn't happen!"),
+        }
+    }
+}
+
+fn parse_condition(text: &str) -> (u8, isize) {
+    //println!("{text}");
+    let operand = text.bytes().nth(4);
+    let number: isize = text[5..].trim().parse().unwrap();
+    match operand {
+        Some(b'>') => return (b'>', number),
+        Some(b'<') => return (b'<', number),
+        _ => panic!("This really shouldn't happen!"),
+    }
+}
+
+fn parse_instruction(acc: isize, instruction: &str) -> isize {
+    // every instruction starts with "acc =" -> skip first 5 bytes
+    let skipped = &instruction[5..].trim();
+
+    if let Some((operation_str, condition_block_str)) = skipped.split_once("if") {
+        let (lhs, operand, rhs) = parse_operation(operation_str.trim(), acc);
+        let (comp, comp_num) = parse_condition(condition_block_str.trim());
+
+        match comp {
+            b'>' => {
+                if acc > comp_num {
+                    if operand == b'+' {
+                        return lhs + rhs;
+                    } else {
+                        return lhs - rhs;
+                    }
+                } else {
+                    return acc;
+                }
+            }
+            b'<' => {
+                if acc < comp_num {
+                    if operand == b'+' {
+                        return lhs + rhs;
+                    } else {
+                        return lhs - rhs;
+                    }
+                } else {
+                    return acc;
+                }
+            }
+            _ => panic!(),
+        }
+    }
+
+    // normal op
+    let (lhs, operand, rhs) = parse_operation(skipped, acc);
+    if operand == b'+' {
+        return lhs + rhs;
+    } else {
+        return lhs - rhs;
+    }
+}
+
+fn part1(instructions: &str) -> isize {
+    let mut acc = 2026;
+    for instruction in instructions.lines() {
+        acc = parse_instruction(acc, instruction);
+    }
+    acc
+}
+
+fn main() {
+    println!(
+        "Part 1: {}",
+        part1(include_str!("../../inputs/day11/day11.txt").trim())
+    );
+    //println!(
+    //    "Part 2: {}",
+    //    part2(include_str!("../../inputs/day11/day11.txt").trim())
+    //);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn part1_examples() {
+        assert_eq!(part1(include_str!("../../inputs/day11/day11_test.txt").trim()) , 3545);
+    }
+
+    #[test]
+    fn part2_examples() {
+        assert_eq!(42, 42);
+    }
+}
